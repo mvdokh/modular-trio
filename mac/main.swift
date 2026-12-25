@@ -113,6 +113,32 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         if env["TEST_HIDE"] != nil { NSApp.hide(nil) }
         view.callAsyncJavaScript(code, arguments: [:], in: nil, in: .page) { r in
             switch r { case .success(let v): print("RESULT", v); case .failure(let e): print("ERROR", (e as NSError).userInfo) }
+            if let pick = env["TEST_PICK"] { self.pick(pick) { self.finish(view, env) } } else { self.finish(view, env) }
+        }
+    }
+    // Clicks the patch menu like a mouse would, chooses the named patch from the menu that opens, and prints what the page says.
+    func pick(_ name: String, then done: @escaping () -> Void) {
+        var token: NSObjectProtocol?
+        token = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { n in
+            NotificationCenter.default.removeObserver(token!)
+            let menu = n.object as! NSMenu
+            print("menu opened with", menu.numberOfItems, "items")
+            RunLoop.main.add(Timer(timeInterval: 0.4, repeats: false) { _ in
+                let i = menu.items.firstIndex { $0.title.trimmingCharacters(in: .whitespaces) == name } ?? 0
+                menu.performActionForItem(at: i); menu.cancelTracking()
+            }, forMode: .common)
+        }
+        web.evaluateJavaScript("(r => [r.x + r.width / 2, r.y + r.height / 2])(document.getElementById('patches').getBoundingClientRect())") { v, _ in
+            let p = v as! [Double], at = self.web.convert(NSPoint(x: p[0], y: self.web.isFlipped ? p[1] : self.web.bounds.height - p[1]), to: nil)
+            func event(_ t: NSEvent.EventType) -> NSEvent { NSEvent.mouseEvent(with: t, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: self.window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)! }
+            self.web.mouseDown(with: event(.leftMouseDown)); self.web.mouseUp(with: event(.leftMouseUp))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                self.web.evaluateJavaScript("document.getElementById('patches').selectedOptions[0].text + ' | ' + document.getElementById('say').textContent") { v, _ in print("AFTER PICK", v ?? "nothing"); done() }
+            }
+        }
+    }
+    func finish(_ view: WKWebView, _ env: [String: String]) {
+        do {
             view.takeSnapshot(with: nil) { img, _ in
                 if let p = env["TEST_PNG"], let t = img?.tiffRepresentation, let b = NSBitmapImageRep(data: t) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: p)) }
                 fflush(stdout); exit(0)
