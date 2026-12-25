@@ -317,9 +317,12 @@ const onto = (base, p) => {
   return clean(d);
 };
 const keep = () => { store.set('now', st); window.claude?.hot?.snapshot(() => ({ st, view })); };
-const commit = () => {
+const music = j => j.replace(/"(run|trk|slot)":\w+/g, '');   // the desk without what is only being played or looked at
+const edited = () => { $('patches').value = ''; $('forget').hidden = true; };   // so that the same patch can be chosen again
+const commit = loaded => {
   const now = JSON.stringify(st);
   if (now === settled) return;
+  if (loaded !== 'loaded' && music(now) !== music(settled)) edited();
   past.push(settled); if (past.length > 100) past.shift();
   future = []; settled = now; keep(); buttons();
 };
@@ -327,7 +330,7 @@ const buttons = () => { $('undo').disabled = !past.length; $('redo').disabled = 
 const travel = (from, to) => {
   if (!from.length) return;
   const run = KB.map(u => st.kb[u].run);
-  to.push(settled); settled = from.pop(); st = JSON.parse(settled); KB.forEach((u, n) => { st.kb[u].run = run[n]; }); settled = JSON.stringify(st);
+  to.push(settled); settled = from.pop(); st = JSON.parse(settled); KB.forEach((u, n) => { st.kb[u].run = run[n]; }); settled = JSON.stringify(st); edited();
   redraw({ swap: changedKeys() }); keep(); buttons();
 };
 const changedKeys = () => { const m = {}; for (const u of KB) { const j = JSON.stringify(st.kb[u]); if (j !== sent[u]) { m[u] = st.kb[u]; sent[u] = j; } } epoch++; return m; };
@@ -676,7 +679,7 @@ function load(p) {
   putBack(); clearTimeout(later); st = onto(st, p); const u = p.u || ['400'];
   for (const x of KB) if (u.includes(x)) sent[x] = '';
   const was = anyOn();
-  redraw({ keys: changedKeys(), restart: 1, epoch }); send({ probe: probeSignal() }); commit();
+  redraw({ keys: changedKeys(), restart: 1, epoch }); send({ probe: probeSignal() }); commit('loaded');
   if (u.length === 1) show(u[0]); else show('all');
   if (was) power(Object.fromEntries(UNITS.map(x => [x, u.includes(x)])));   // only the units this patch uses stay on
 }
@@ -698,7 +701,8 @@ $('clear').onclick = () => { putBack(); st.c = []; cablesChanged(); commit(); sa
 $('listen').onchange = e => { send({ listen: e.target.value }); store.set('listen', e.target.value); e.target.blur(); };
 $('fit').onclick = () => setFit(!$('main').classList.contains('fit'));
 $('how').onclick = () => $('help').showModal();
-document.querySelector('header').addEventListener('click', e => { if (e.detail) document.activeElement?.blur?.(); });
+// After a click, a button gives the keyboard back to the synth. Not the menus: losing focus closes them.
+document.querySelector('header').addEventListener('click', e => { const b = e.target.closest('button'); if (b && e.detail) b.blur(); });
 $('save').onclick = () => { putBack(); $('pname').value = 'Desk ' + (saved.length + 1); $('dlg').returnValue = 'no'; $('dlg').showModal(); $('pname').select(); };
 $('pname').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('dosave').click(); } };
 $('dlg').onclose = () => {
