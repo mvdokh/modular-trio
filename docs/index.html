@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Modular trio</title>
+<meta name="claude:search" content="Three playable software modular synths on one desk: a burgundy 16-key keyboard sequencer, a red one-voice synth with a keyboard, and a yellow three-oscillator modular. Drag cables between any jacks, turn knobs, program patterns and play the keys. An unofficial recreation in the style of the pocket operator modular 16, 170 and 400.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Three software modular synths on one desk: drag cables between any jacks, turn knobs, program patterns and play. Unofficial and free.">
+<meta property="og:title" content="Modular trio">
+<meta property="og:description" content="Three software modular synths on one desk. Drag cables, turn knobs, program patterns and play.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3CclipPath id='c'%3E%3Crect width='64' height='64' rx='14'/%3E%3C/clipPath%3E%3Cg clip-path='url(%23c)'%3E%3Cpath fill='%235f1d29' d='M0 0h22v64H0z'/%3E%3Cpath fill='%23cd3527' d='M21 0h22v64H21z'/%3E%3Cpath fill='%23f4b833' d='M42 0h22v64H42z'/%3E%3C/g%3E%3Cpath d='M12 20c1 40 39 40 40 0' fill='none' stroke='%23fff9ea' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;--desk:light-dark(#dddcd8,#1c1d1f);--ink:light-dark(#1d1b16,#f1efe9);--soft:light-dark(#57534a,#b5b1a8);--ctl:light-dark(#fff,#2b2c2f);--line:light-dark(#b9b6ae,#4a4b4f);--hot:#c8321f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--desk);color:var(--ink);font:15px/1.35 "Helvetica Neue",Helvetica,Arimo,Arial,sans-serif;overflow:hidden}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;font-weight:500;letter-spacing:-.01em;margin:0 8px 0 0}
+button,select,input,.link{font:inherit;color:inherit;background:var(--ctl);border:1px solid var(--line);border-radius:7px;height:36px;padding:0 12px}
+select{max-width:230px;appearance:none;-webkit-appearance:none;padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--soft) 50%),linear-gradient(-45deg,transparent 50%,var(--soft) 50%);background-size:6px 6px;background-position:right 17px center,right 11px center;background-repeat:no-repeat}
+.link{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}button{cursor:pointer;white-space:nowrap}button:disabled{opacity:.45;cursor:default}
+button:not(:disabled):hover,select:hover,.link:hover{border-color:var(--soft)}
+:focus-visible{outline:3px solid #2f6fe0;outline-offset:2px}
+#power{background:var(--hot);border-color:var(--hot);color:#fff;font-weight:500;min-width:112px}
+#power[aria-pressed=true]{background:var(--ctl);border-color:var(--line);color:inherit}
+#views{display:flex}#views button{border-radius:0;margin-left:-1px;display:flex;align-items:center;gap:7px}
+#views button:first-child{border-radius:7px 0 0 7px;margin:0}#views button:last-child{border-radius:0 7px 7px 0}
+#views [aria-pressed=true]{background:var(--ink);color:var(--desk);border-color:var(--ink)}
+#views i{width:9px;height:9px;border-radius:50%;background:#8a8780;opacity:.6}#views i.on{background:#ff3b22;opacity:1}
+[hidden]{display:none!important}
+#bar{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:16px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);min-height:64px}
+#say,#stat{margin:0}#say b{font-weight:500}#say span,#stat{color:var(--soft)}#stat{font-size:14px;margin-top:2px}
+#scope{display:block;width:190px;height:46px;background:#17181a;border-radius:6px}
+main{flex:1;overflow:auto;padding:16px;overscroll-behavior:contain}
+#panel{display:block;margin:0 auto;user-select:none;-webkit-user-select:none}
+main.fit #panel{width:100%!important;height:100%}
+footer{margin:22px auto 0;color:var(--soft);font-size:14px;max-width:74ch}
+footer p{margin:0 0 8px}
+#panel text{font-family:"Helvetica Neue",Helvetica,Arimo,Arial,sans-serif;font-size:19px;fill:var(--i);text-anchor:middle;pointer-events:none}
+#panel .ttl{font-size:31px;text-anchor:start;letter-spacing:-.4px}
+#panel .w{fill:var(--w)}#panel .num{font-size:31px;text-anchor:end;fill:var(--w)}
+.jack{cursor:grab;touch-action:none}.knob{cursor:ns-resize;touch-action:none}.btn{cursor:pointer;touch-action:none}.pwr{cursor:pointer}
+.jack:focus,.knob:focus,.pwr:focus{outline:none}
+.jack .ring,.knob .ring{fill:none;stroke:transparent;stroke-width:4}
+.jack:hover .ring,.knob:hover .ring{stroke:rgba(255,255,255,.75)}
+.jack:focus-visible .ring,.knob:focus-visible .ring,.pwr:focus-visible .ring{stroke:#3f82ff;stroke-width:5}
+.pwr .ring{fill:none;stroke:transparent}
+.pulling,.pulling .jack{cursor:grabbing}
+.pulling .jack.can .ring{stroke:#fff}.pulling .jack.near .ring{stroke:#2f6fe0;stroke-width:8}
+.pulling .jack.no{opacity:.45}
+.knob .arc{fill:none;stroke:var(--i);stroke-width:3;opacity:0;stroke-linecap:round}
+.knob:hover .arc,.knob:focus .arc{opacity:.8}
+.btn .hit{fill:#fff;opacity:0}.btn:hover .hit{opacity:.07}.btn.dn .hit{opacity:.38}
+#cables{pointer-events:none;transition:opacity .15s}.turning #cables{opacity:.32}
+#cables path{fill:none;stroke-linecap:round}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--ctl);color:var(--ink);padding:20px;width:min(360px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+#help{width:min(720px,94vw);max-height:86vh;overflow:auto}
+dialog h2{margin:0 0 12px;font-size:19px;font-weight:500}dialog h3{font-size:16px;font-weight:500;margin:16px 0 4px}dialog p{margin:0 0 8px}
+dialog input{width:100%;height:44px;font-size:16px;background:var(--desk)}
+dialog .end{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+#help dl{display:grid;grid-template-columns:minmax(120px,38%) minmax(0,1fr);gap:4px 14px;margin:0}#help dt{font-weight:500}#help dd{margin:0;color:var(--soft)}
+@media(max-width:600px){header{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:10px 12px}header>*{flex:none}h1{display:none}#bar{padding:6px 12px}main{padding:10px}button,select,.link{height:44px}#bar{grid-template-columns:minmax(0,1fr) 120px}#scope{width:120px}select{max-width:180px}}
+@media(prefers-reduced-motion:reduce){#cables{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Modular trio</h1>
+  <button id="power" aria-pressed="false">Power on</button>
+  <div id="views" role="group" aria-label="Look at">
+    <button data-v="all">All</button><button data-v="16"><i></i>16</button><button data-v="170"><i></i>170</button><button data-v="400"><i></i>400</button>
+  </div>
+  <select id="patches" aria-label="Load a patch"></select>
+  <button id="save">Save patch</button>
+  <button id="forget" hidden>Delete saved</button>
+  <button id="undo" title="Undo (Cmd or Ctrl + Z)">Undo</button>
+  <button id="redo" title="Redo (Shift + Cmd or Ctrl + Z)">Redo</button>
+  <button id="clear">Unplug all</button>
+  <select id="listen" aria-label="Listen through"><option value="line">Listen: out jack</option><option value="box">Listen: built-in speaker</option></select>
+  <button id="fit" aria-pressed="false">Full size</button>
+  <button id="how">How to play</button>
+  <button id="install" hidden>Install as app</button>
+  <a class="link site" hidden href="https://github.com/mvdokh/modular-trio/releases/latest">Mac app</a>
+  <a class="link site" hidden href="https://github.com/mvdokh/modular-trio">Source</a>
+</header>
+<div id="bar">
+  <div><p id="say" aria-live="polite"></p><p id="stat"></p></div>
+  <canvas id="scope" width="380" height="92" role="img" aria-label="Voltage trace of the last jack you touched"></canvas>
+</div>
+<main id="main">
+  <svg id="panel" role="group" aria-label="Synthesizers on a desk"></svg>
+  <footer><p>An unofficial software recreation made for fun. Not made by, or connected with, Teenage Engineering.</p></footer>
+</main>
+<dialog id="dlg"><form method="dialog"><h2>Save this desk</h2><input id="pname" aria-label="Patch name" maxlength="40" autocomplete="off"><div class="end"><button value="no" formnovalidate>Cancel</button><button value="yes" id="dosave">Save</button></div></form></dialog>
+<dialog id="help">
+  <h2>How to play</h2>
+  <p>Drag from jack to jack to plug in a cable, and drag a plug away to unplug it. Cables can run between the units. Drag a knob up or down, hold Shift for fine control, double-click to reset it.</p>
+  <h3>Your computer keyboard plays the 16, or the 170's keys</h3>
+  <dl><dt>A S D F G H J K</dt><dd>keys 1 to 8</dd><dt>Q W E R T Y U I</dt><dd>keys 9 to 16</dd><dt>1 2 3 4</dt><dd>oct, program, clear, trk</dd><dt>5 6 7 8</dt><dd>run, arp, hold, save/recall</dd><dt>- and =</dt><dd>minus and plus</dd><dt>Space</dt><dd>run</dd></dl>
+  <h3>Holding a button with the mouse</h3>
+  <p>Press a grey button for half a second and it stays down, so you can press a key with it. Click it again, or press Esc, to let go.</p>
+  <h3>Button combinations</h3>
+  <dl>
+    <dt>program, then keys</dt><dd>add steps; clear adds a rest; + and - move between steps; program again to finish</dd>
+    <dt>program + 1 to 16</dt><dd>pattern length; two digits in a row for 17 to 64, with 10 as zero</dd>
+    <dt>program + clear</dt><dd>clear the pattern</dd>
+    <dt>program while running</dt><dd>record what you play, live; hold clear to erase</dd>
+    <dt>hold + 1 to 16, or +/-</dt><dd>length of the current step in ticks, 4 to a step (in program mode)</dd>
+    <dt>trk + 1 to 4</dt><dd>choose track T1, T2, T3 or TK; the same key again mutes it</dd>
+    <dt>trk + 5 to 8</dt><dd>solo a track while held</dd>
+    <dt>trk + 9 to 12</dt><dd>effect: short, chop, legato, glide</dd>
+    <dt>trk + 13 to 16</dt><dd>scale: natural, accidental, chromatic, arabic</dd>
+    <dt>trk + +/-</dt><dd>swing</dd>
+    <dt>oct + +/-, oct + 1 to 16</dt><dd>octave, and transpose (add trk for all tracks)</dd>
+    <dt>run + +/-</dt><dd>track speed, a quarter to four times</dd>
+    <dt>arp</dt><dd>arpeggio on or off; arp + 1 to 16 chooses the pattern, arp + +/- the speed</dd>
+    <dt>hold + keys</dt><dd>keep notes in the arpeggio</dd>
+    <dt>save/recall + 1 to 16</dt><dd>recall a slot; hold it for 3 seconds first to save instead</dd>
+  </dl>
+  <h3>Without a mouse</h3>
+  <p>Tab moves between jacks and knobs. Enter picks up and plugs in a cable, Delete unplugs, the arrow keys turn knobs.</p>
+  <form method="dialog" class="end"><button>Close</button></form>
+</dialog>
+
+<script src="engine.js"></script>
+<script src="patches.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const { Engine, law, newKeys, cleanKeys, KNOB_SEMIS, SCALE_NAME, TRACK } = engineFactory();
+const CABLES = 23;                                   // 15 come with the 400 and 8 with the 170
+const COLOURS = ['#5a6467', '#e9e6dd', '#b8301f', '#26282b'];
+const unitOf = id => id.startsWith('r.') ? '170' : id.startsWith('k.') ? '16' : '400';
+const PRE = { 170: 'r.', 16: 'k.' }, UNITS = ['16', '170', '400'], KB = ['16', '170'];
+
+/* ---------- panel description: positions follow the hardware's own grid ---------- */
+const H = 483.5;
+const o = (id, x, y, name) => ({ t: 'o', id, x, y, name });
+const i = (id, x, y, name) => ({ t: 'i', id, x, y, name });
+const kn = (id, x, y, name, col, fmt) => ({ t: 'k', id, x, y, name, col, fmt });   // col: 'a' the unit's own colour, 'gr' grey
+const tx = (s, x, y, cls = '', rot = 0) => ({ t: 't', s, x, y, cls, rot });
+const ln = (x, a, b) => ({ t: 'l', x, a, b });
+const pct = v => Math.round(v * 100) + '%';
+const hzf = f => f < 10 ? f.toFixed(2) + ' Hz' : f < 1000 ? f.toFixed(1) + ' Hz' : (f / 1000).toFixed(2) + ' kHz';
+const sec = s => s < 1 ? (s * 1000).toFixed(s < .01 ? 1 : 0) + ' ms' : s.toFixed(2) + ' s';
+const NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const F = { osc: v => hzf(law.osc(v)), lfo: v => hzf(law.lfo(v)), cut: v => hzf(law.cutoff(v)), a: v => sec(law.attack(v)), d: v => sec(law.decay(v)),
+  tempo: v => law.tempo(v).toFixed(1) + ' steps a second', rate: v => law.rand(v).toFixed(1) + ' samples a second',
+  pwm: v => v > .496 ? pct(v) + ', pulse closed: no sound unless something is patched into pwm' : pct(v),
+  step: v => v >= .995 ? 'max, the sequence ends before this step' : (v * 5.5).toFixed(2) + ' V',
+  bpm: (v, id) => partner(id.slice(0, 2) + 'clock') ? 'following the clock input, ' + (v < 1 / 3 ? '4 pulses a step' : v < 2 / 3 ? '2 pulses a step' : '1 pulse a step') : law.bpm(v).toFixed(0) + ' bpm',
+  note: (v, id) => { const s = v * KNOB_SEMIS, r = Math.round(s), c = Math.round((s - r) * 100), t = TRACK[st.kb[unitOf(id)].trk]; return `${NOTE[r % 12]}${4 + Math.floor(r / 12)}${c ? (c > 0 ? ' +' : ' ') + c + ' cents' : ''} on ${t}` + (t === 'TK' ? ', but TK plays its scale and ignores the knobs' : ''); } };
+const outs3 = (m, y = 71) => [o(m + '.o1', 100.5, y, 'output'), o(m + '.o2', 161.5, y, 'output'), o(m + '.o3', 221.5, y, 'output'), tx('output', 161.5, y + 47)];
+const outs2 = (m, a, b, label, y = 71) => { const n = label === 'output' ? label : label + ' output'; return [o(m + '.' + a, 50, y, n), o(m + '.' + b, 110, y, n), tx(label, 80, y + 47)]; };
+const osc = (m, right, rk, rname, fmt) => [...outs3(m), i(m + '.control', 40.5, 152, 'control in'), i(m + '.key', 100.5, 152, 'key in, 1 volt per octave'), i(m + '.' + right, 282.5, 152, right + ' in'),
+  tx('control', 41, 199), tx('key', 101, 199), tx(right, 282, 199), ln(40.5, 210, 252), ln(282.5, 210, 252),
+  kn(m + '.cl', 40.5, 286, 'control level', 'a'), kn(m + '.' + rk, 282.5, 286, rname, 'a', fmt), tx('level', 41, 333), tx('level', 282, 333), kn(m + '.tune', 161.5, 367, 'tune', 'gr', F.osc), tx('tune', 162, 414)];
+const env = m => [...outs2(m, 'o1', 'o2', 'output'), i(m + '.trig', 50, 151, 'trigger in'), tx('trig', 50, 198),
+  kn(m + '.a', 50, 285, 'attack', 'gr', F.a), kn(m + '.d', 110, 285, 'decay', 'gr', F.d), kn(m + '.s', 50, 366, 'sustain', 'gr'), kn(m + '.r', 110, 366, 'release', 'gr', F.d),
+  tx('A', 50, 332), tx('D', 110, 332), tx('S', 50, 413), tx('R', 110, 413)];
+const vca = m => [...outs2(m, 'o1', 'o2', 'output'), i(m + '.in', 50, 151, 'signal in'), i(m + '.control', 110, 151, 'control in'), tx('in', 50, 198), tx('control', 111, 198), ln(110, 209, 251),
+  kn(m + '.gain', 110, 285, 'gain', 'a'), tx('gain', 110, 332), kn(m + '.level', 50, 366, 'level', 'a'), tx('level', 50, 413)];
+const lfo = m => [...outs2(m, 's1', 's2', 'square'), ...outs2(m, 't1', 't2', 'triangle', 151), kn(m + '.rate', 110, 366, 'rate', 'a', F.lfo), tx('rate', 110, 413)];
+const flt = m => [...outs3(m), i(m + '.cl', 40.5, 151, 'left control in'), i(m + '.in', 161.5, 151, 'audio in'), i(m + '.cr', 282.5, 151, 'right control in'),
+  tx('control', 41, 198), tx('input', 162, 198), tx('control', 281, 198), ln(40.5, 209, 251), ln(282.5, 209, 251), kn(m + '.ll', 40.5, 285, 'left control level', 'a'), kn(m + '.res', 161.5, 285, 'resonance', 'a'), kn(m + '.lr', 282.5, 285, 'right control level', 'a'),
+  tx('level', 41, 332), tx('resonance', 162, 332), tx('level', 281, 332), kn(m + '.freq', 161.5, 366, 'frequency', 'a', F.cut), tx('frequency', 162, 413)];
+// The keyboard sequencer: the whole of the 16, and the lower third of the 170.
+const keyboard = p => {
+  const X = n => 151 + 60.55 * n, js = [i(p + 'clock', X(1), 77, 'clock in'), i(p + 'reset', X(2), 77, 'reset in')];
+  [1, 2, 3].forEach(n => js.push(o(p + 'cv' + n, X(2 + n), 77, `T${n} cv output`), o(p + 'gt' + n, X(5 + n), 77, `T${n} gate output`), o(p + 'kg' + n, X(8 + n), 77, 'TK gate output'), o(p + 'kc' + n, X(11 + n), 77, 'TK cv output'), tx(n === 1 ? 'cv 1' : n, X(2 + n), 119), tx(n === 1 ? 'gate 1' : n, X(5 + n), 119)));
+  return [{ t: 'links', x: [[X(3), X(5)], [X(6), X(8)], [X(9), X(11)], [X(12), X(14)]] }, kn(p + 'tempo', X(0), 77, 'tempo', 'gr', F.bpm), tx('tempo', X(0) - 3, 119), tx('clock', X(1), 119), tx('reset', X(2), 119), tx('keyboard gate', X(10), 119), tx('keyboard cv', X(13), 119), ...js,
+    { t: 'side' }, o(p + 'po', 1180, 158, 'po sync output'), tx('po sync', 1131, 158, '', -90),
+    ...Array.from({ length: 16 }, (_, n) => [kn(p + 'n' + (n + 1), 121.5 + 60.55 * n, 158, 'pitch ' + (n + 1), 'a', F.note), tx(n + 1, 121.5 + 60.55 * n, 205, 'w')]).flat(), { t: 'keys' }];
+};
+const MODS = [
+  // the 400
+  { u: '400', title: 'square', n: 1, x: 0, y: 160, w: 322.5, p: osc('sq', 'pwm', 'pl', 'pwm level', F.pwm) },
+  { u: '400', title: 'saw', n: 2, x: 322.5, y: 160, w: 322.5, p: osc('saw', 'fm', 'fl', 'fm level') },
+  { u: '400', title: 'sine', n: 3, x: 645, y: 160, w: 322.5, p: osc('sin', 'fm', 'fl', 'fm level') },
+  { u: '400', title: 'mixer', n: 7, x: 967.5, y: 160, w: 161.5, p: [i('mix.1', 50, 71, 'input 1'), o('mix.out', 110, 71, 'output'), i('mix.2', 50, 152, 'input 2'), i('mix.3', 110, 152, 'input 3'),
+    tx('1', 50, 118), tx('out', 110, 118, 'w'), tx('2', 50, 199), tx('3', 110, 199), kn('mix.k1', 50, 286, 'level 1', 'a'), kn('mix.m', 110, 286, 'master level', 'a'), kn('mix.k2', 50, 367, 'level 2', 'a'), kn('mix.k3', 110, 367, 'level 3', 'a'),
+    tx('1', 50, 333), tx('M', 110, 333, 'w'), tx('2', 50, 414), tx('3', 110, 414)] },
+  { u: '400', title: 'lfo', n: 10, x: 0, y: 643.5, w: 161.5, p: lfo('lfo') },
+  { u: '400', title: 'filter', n: 4, x: 161.5, y: 643.5, w: 322, p: flt('flt') },
+  { u: '400', title: 'env', name: 'left env', n: 5, x: 483.5, y: 643.5, w: 161.5, p: env('env1') },
+  { u: '400', title: 'vca', name: 'left vca', n: 6, x: 645, y: 643.5, w: 161, p: vca('vca1') },
+  { u: '400', title: 'vca', name: 'right vca', n: 6, x: 806, y: 643.5, w: 161.5, p: vca('vca2') },
+  { u: '400', title: 'env', name: 'right env', n: 5, x: 967.5, y: 643.5, w: 161.5, p: env('env2') },
+  { u: '400', title: 'sequencer', n: 12, x: 0, y: 1127, w: 483.5, p: [o('seq.clock', 50, 71, 'clock out'), o('seq.po', 111, 71, 'po out, every other step'), i('seq.dir', 202, 71, 'left / right in, reverses direction'),
+    o('seq.o1', 323, 71, 'output'), o('seq.o2', 383, 71, 'output'), o('seq.o3', 444, 71, 'output'), tx('clock', 50, 118), tx('po', 111, 118), tx('←  →', 202, 119, 'w'), tx('output', 384, 118),
+    kn('seq.tempo', 50, 151, 'tempo', 'a', F.tempo), i('seq.clkin', 111, 151, 'clock in, replaces the tempo knob'), i('seq.reset', 202, 151, 'reset in'), i('seq.d1', 262, 151, 'D1 in, jumps to step 2'), i('seq.d2', 323, 151, 'D2 in, jumps to step 3'), i('seq.d3', 383, 151, 'D3 in, jumps to step 5'), i('seq.d4', 444, 151, 'D4 in, jumps to step 9'),
+    tx('tempo', 48, 198), tx('cl in', 111, 198), tx('reset', 202, 198), tx('D1', 262, 198), tx('D2', 323, 198), tx('D3', 383, 198), tx('D4', 444, 198), { t: 'led', id: 'led', x: 50, y: 232 }, tx('→', 84, 238, 'w'),
+    ...Array.from({ length: 16 }, (_, n) => [kn('seq.s' + (n + 1), 51 + 56.2 * (n % 8), n < 8 ? 285 : 366, 'step ' + (n + 1), 'a', F.step), tx(n + 1, 51 + 56.2 * (n % 8), n < 8 ? 331 : 412, 'w')]).flat()] },
+  { u: '400', title: 'noise', n: 8, x: 483.5, y: 1127, w: 161.5, p: [...outs2('noi', 'w1', 'w2', 'white'), ...outs2('noi', 's1', 's2', 'saw', 151)] },
+  { u: '400', title: 'speaker', n: 11, x: 645, y: 1127, w: 322.5, bare: 1, p: [i('spk.left', 40.5, 71, 'left in'), i('spk.right', 100.5, 71, 'right in'), o('spk.out', 221.5, 71, 'out'), tx('left', 41, 118), tx('right', 101, 118), tx('out', 222, 118),
+    kn('spk.vol', 281.5, 71, 'volume', 'a'), tx('volume', 282, 118), { t: 'grille', x: 161.5, y: 309 }] },
+  { u: '400', title: 'rand', n: 9, x: 967.5, y: 1127, w: 161.5, p: [...outs2('rnd', 'o1', 'o2', 'random'), i('rnd.in', 50, 151, 'signal in'), i('rnd.clock', 110, 151, 'clock in, replaces the rate knob'), tx('in', 50, 198), tx('clock', 110, 198), ln(50, 209, 332), ln(110, 209, 332),
+    kn('rnd.level', 50, 366, 'level', 'a'), kn('rnd.rate', 110, 366, 'rate', 'gr', F.rate), tx('level', 50, 413), tx('rate', 110, 413)] },
+  // the 170
+  { u: '170', name: 'speaker', x: 0, y: 0, free: 1, p: [{ t: 'grille', x: 172, y: 178, far: 1 }, i('r.spk.left', 1028, 58, 'left in'), i('r.spk.right', 1028, 119, 'right in'), o('r.spk.out', 1028, 239, 'out'), kn('r.spk.vol', 1028, 300, 'volume', 'a'),
+    tx('left', 1076, 58, '', -90), tx('right', 1076, 119, '', -90), tx('out', 1076, 239, '', -90), tx('volume', 1076, 300, '', -90)] },
+  { u: '170', title: 'lfo', n: 10, x: 10, y: 551, w: 161.5, p: lfo('r.lfo') },
+  { u: '170', title: 'square', n: 1, x: 171.5, y: 551, w: 322.5, p: osc('r.sq', 'pwm', 'pl', 'pwm level', F.pwm) },
+  { u: '170', title: 'filter', n: 4, x: 494, y: 551, w: 322.5, p: flt('r.flt') },
+  { u: '170', title: 'env', n: 5, x: 816.5, y: 551, w: 161.5, p: env('r.env') },
+  { u: '170', title: 'vca', n: 6, x: 978, y: 551, w: 161.5, p: vca('r.vca') },
+  { u: '170', name: 'keyboard', x: 0, y: 1055, free: 1, p: keyboard('r.') },
+  // the 16
+  { u: '16', name: 'keyboard', x: 0, y: 0, free: 1, p: keyboard('k.') },
+];
+
+/* ---------- drawing ---------- */
+const LOOK = {
+  400: { face: ['#fac94f', '#f4b833', '#e9a41f'], edge: '#bd7f0e', hi: '#ffe39a', line: '#7d560c', well: '#d59a24', slot: '#8a5b06', i: '#2a2212', w: '#fff9ea', knob: ['#ef8d1d', '#c96c08', '#ffb65c'] },
+  170: { face: ['#dc4a39', '#cd3527', '#b82b1f'], edge: '#7d150e', hi: '#f0907f', line: '#6f120b', well: '#a5231a', slot: '#5d0f09', i: '#1c0705', w: '#fff1ea', knob: ['#c4281c', '#8d1810', '#f07666'] },
+  16: { face: ['#6e2532', '#5f1d29', '#4f1721'], edge: '#2c0a11', hi: '#9a5662', line: '#2b0910', well: '#43111a', slot: '#2b0910', i: '#e6b88d', w: '#e6b88d', knob: ['#7f1f26', '#4c0f15', '#c0626a'] },
+};
+const KEYS = { 170: { pad: '#1d2430', line: '#46505c', btn: '#5f6d71', hot: '#e5e1d8', on: '#161a21', num: '#ebe7de', dim: '#8d979f' }, 16: { pad: '#1d2430', line: '#80654f', btn: '#c79a72', hot: '#c79a72', on: '#1a1e26', num: '#e0b48c', dim: '#c79a72' } };
+const GREY = ['#8f969b', '#666d72', '#c3c9cc'], SH = '#24090055', KN = {}, JK = {}, KEYW = 61.3;
+const screw = (x, y, r = 10) => `<g transform="translate(${x} ${y})"><circle cx="2" cy="4" r="${r}" fill="${SH}"/><circle r="${r}" fill="#26231d"/><path d="M${-r * .7} ${-r * .55}A${r * .9} ${r * .9} 0 0 1 ${r * .2} ${-r * .86}" stroke="#77716a" stroke-width="1.6" fill="none"/><path d="M0 -4.6 4 -2.3 4 2.3 0 4.6 -4 2.3 -4 -2.3Z" fill="#0c0b09"/></g>`;
+const jackSvg = q => `<g class="jack" tabindex="0" role="button" data-id="${q.id}" transform="translate(${q.x} ${q.y})"><circle r="30" fill="transparent"/><circle cx="3" cy="6" r="23" fill="${SH}"/><circle r="23" fill="#1f1e1c"/><circle r="22" fill="none" stroke="#5d5a54" stroke-width="1.4"/><path d="M-15 -11A18.6 18.6 0 0 1 3 -18.4" stroke="#96918a" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle r="13" fill="#35332f"/><circle r="9.5" fill="#050505"/><path d="M2 7A7.4 7.4 0 0 0 7 2" stroke="#d9d5cc" stroke-width="2" fill="none"/><circle class="ring" r="28"/></g>`;
+const knobSvg = (q, L) => {
+  const [c, dk, lt] = q.col === 'gr' ? GREY : L.knob;
+  return `<g class="knob" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="100" data-id="${q.id}" transform="translate(${q.x} ${q.y})"><circle r="30" fill="transparent"/><path d="M0 0L13 21" stroke="${SH}" stroke-width="37" stroke-linecap="round"/><circle r="23" fill="${L.well}"/><path class="arc"/><g class="rot"><path d="M-5 -14h10v-15a3 3 0 0 0-3-3h-4a3 3 0 0 0-3 3z" fill="${dk}"/><circle r="19" fill="${dk}"/><circle r="17" fill="${c}"/><path d="M-3.4 -10h6.8v6.6h6.6v6.8h-6.6v6.6h-6.8v-6.6h-6.6v-6.8h6.6z" fill="#201d18"/><path d="M0 -15.5v-13" stroke="#fff9ea" stroke-width="3.4" stroke-linecap="round"/></g><path d="M-12.6 -9A15.5 15.5 0 0 1 1 -15.4" stroke="${lt}" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle class="ring" r="28"/></g>`;
+};
+const grille = q => {
+  let d = '';
+  for (let a = -7; a <= 7; a++) for (let b = -7; b <= 7; b++) if (a * a + b * b < 55) d += `M${(q.x + a * 16.2 - 5.5).toFixed(1)} ${(q.y + b * 16.2 - 5.5).toFixed(1)}h11v11h-11z`;
+  const dy = q.far ? 135 : 134;
+  return `<path d="${d}" fill="#1f0f08"/>` + [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => screw(q.x + a * 134.5, q.y + b * dy, 16)).join('') + (q.far ? '' : screw(27, 134) + screw(295, 134));
+};
+const dashes = (y, L, dy = 0) => { let s = ''; for (let x = 12; x < 1130; x += 60.5) s += `M${x + 6} ${y + dy}h36`; return `<path d="${s}" stroke="${L.slot}" stroke-width="8" stroke-linecap="round"/>`; };
+const keysSvg = u => {                               // the printed keypad: buttons on top, sixteen keys below
+  const C = KEYS[u], b = (id, shape, tx, x, y, fill, size = 18) => `<g class="btn" data-u="${u}" data-b="${id}" role="button" aria-label="${id}">${shape(fill)}<text x="${x}" y="${y}" style="fill:${fill === 'none' ? C.dim : C.on};font-size:${size}px">${tx}</text>${shape('', 1)}</g>`;
+  const box = (x, w) => (f, hit) => `<rect x="${x}" y="255" width="${w}" height="48" rx="11" ${hit ? 'class="hit"' : f === 'none' ? `fill="${C.pad}" stroke="${C.dim}" stroke-width="1.600"` : `fill="${f}"`}/>`;
+  const ball = y => (f, hit) => `<circle cx="85" cy="${y}" r="27" ${hit ? 'class="hit"' : `fill="${f}"`}/>`;
+  const tri = (f, hit) => `<path d="M560 255c22 3 41 13 41 24s-19 21 -41 24q-8 0 -8 -9v-30q0 -9 8 -9z" ${hit ? 'class="hit"' : `fill="${f}"`}/>`;
+  let g = `M24 279H1127M54 309H1127M54 433H1127M54 340H116M54 371H116M54 402H116M1097 340H1127M1097 371H1127M1097 402H1127`;
+  for (let x = 54.7; x < 1120; x += 30.65) g += `M${x.toFixed(1)} 242V309M${x.toFixed(1)} 433V470`;
+  for (const x of [54.7, 1097]) g += `M${x} 309V433`;
+  let s = `<rect x="24" y="242" width="1103" height="228" rx="14" fill="${C.pad}"/><path d="${g}" stroke="${C.line}" stroke-width="1.500" fill="none"/>`;
+  const low = ['T1', 'T2', 'T3', 'TK', 'S1', 'S2', 'S3', 'SK', 'FX1', 'FX2', 'FX3', 'FX4'];
+  for (let n = 0; n < 16; n++) {
+    const x = 116.4 + KEYW * n;
+    s += `<g class="btn key" data-u="${u}" data-b="${n}" role="button" aria-label="key ${n + 1}"><rect x="${x}" y="309" width="${KEYW}" height="161" fill="${C.pad}" stroke="${C.line}" stroke-width="1.600"/><path d="M${x + KEYW / 2} 433V470M${x} 433h${KEYW}" stroke="${C.line}" stroke-width="1.500"/><text x="${x + 8}" y="332" style="fill:${C.num};text-anchor:start">${n + 1}</text>` +
+      (n < 12 ? `<text x="${x + 7}" y="424" style="fill:${C.dim};text-anchor:start;font-size:18px">${low[n]}</text>` : `<text transform="translate(${x + 19} 426) rotate(-90)" style="fill:${C.dim};text-anchor:start;font-size:15px">${SCALE_NAME[n - 12]}</text>`) + `<rect class="hit" x="${x}" y="309" width="${KEYW}" height="161"/></g>`;
+  }
+  const led = (id, x) => `<rect x="${x - 17}" y="264" width="34" height="30" fill="${C.pad}"/><circle id="${id}" cx="${x}" cy="279" r="6" fill="#4a1712"/>`;
+  return s + b('oct', box(60, 52), 'oct', 86, 285, C.btn) + led(`L${u}`, 147) + b('program', box(185, 108), 'program', 239, 285, C.btn) + b('clear', box(307, 78), 'clear', 346, 285, `url(#h${u})`).replace('<text', `<rect x="322" y="267" width="48" height="24" rx="5" fill="${C.pad}"/><text`).replace(`fill:${C.on}`, `fill:${C.num}`) + b('trk', box(427, 52), 'trk', 453, 285, C.btn) + led(`R${u}`, 514) + b('run', tri, 'run', 573, 285, C.hot) +
+    b('arp', box(672, 52), 'arp', 698, 285, C.hot) + b('hold', box(733, 52), 'hold', 759, 285, C.btn) + b('save', box(827, 110), 'save/recall', 882, 285, 'none') + b('+', ball(340), '', 85, 340, C.btn).replace('</g>', '<path d="M69 340h32M85 324v32" stroke="#12151b" stroke-width="4" pointer-events="none"/></g>') + b('-', ball(402), '', 85, 402, C.btn).replace('</g>', '<path d="M69 402h32" stroke="#12151b" stroke-width="4" pointer-events="none"/></g>') +
+    `<rect x="965" y="268" width="118" height="22" fill="${C.pad}"/><text x="1024" y="285" style="fill:${C.num};font-size:16px">keyboard</text>`;
+};
+const draw = {
+  o: (q, L) => { JK[q.id] = q; return jackSvg(q); }, i: q => { JK[q.id] = q; return jackSvg(q); }, k: (q, L) => { KN[q.id] = q; return knobSvg(q, L); }, grille,
+  t: q => `<text ${q.rot ? `transform="translate(${q.x} ${q.y}) rotate(${q.rot})" dy="6"` : `x="${q.x}" y="${q.y}"`} class="${q.cls}">${q.s}</text>`, l: q => `<path d="M${q.x} ${q.a}V${q.b}" stroke="var(--i)" stroke-width="2.6"/>`,
+  led: q => `<circle cx="${q.x}" cy="${q.y}" r="11" fill="#3a2f1a"/><circle id="${q.id}" cx="${q.x}" cy="${q.y}" r="8" fill="#6d1a12"/>`,
+  links: q => `<path d="${q.x.map(([a, b]) => `M${a} 77H${b}`).join('')}" stroke="var(--i)" stroke-width="2.6"/>`,
+  side: () => `<rect x="1146" y="124" width="66" height="68" rx="9" fill="#1b1a19"/><rect x="1146" y="124" width="66" height="5" rx="2.500" fill="#4c4945"/>`,
+  keys: (q, L, u) => keysSvg(u),
+};
+const WAVE = 'M50 80h28V44h38v72h38V80l34 -36v72l34 -72v72l12 -18c14 -50 28 -66 42 -18s28 34 42 -18';
+const socket = (u, x, y) => `<g class="pwr" data-u="${u}" role="button" tabindex="0" aria-label="${u} power" transform="translate(${x} ${y})"><circle cx="3" cy="5" r="25" fill="${SH}"/><circle r="24" fill="#fffdf6"/><circle r="17" fill="#26231d"/><circle class="pled" r="10" fill="#6d1a12"/><circle class="ring" r="30"/></g>`;
+const name2 = (a, x, y) => `<text class="ttl" x="${x}" y="${y}">${a}</text><text class="ttl w" x="${x}" y="${y + 37}">modular</text>`;
+const big = (s, x, y) => `<text x="${x}" y="${y}" class="w" style="font-size:146px;font-weight:300;letter-spacing:-11px;text-anchor:end">${s}</text>`;
+const ORIGIN = { 400: [0, 250], 170: [1290, 0], 16: [1290, 1625] }, SIZE = { 400: [-12, 1153, 1640], 170: [0, 1150, 1553], 16: [0, 1150, 498] };
+const CASE = {
+  400: L => { let s = ''; for (let y = 14; y < 1610; y += 60.5) s += `M1133.500 ${y}v44`; return `<path d="${s}" stroke="${L.slot}" stroke-width="3.400" stroke-linecap="round"/><path transform="translate(8 8) scale(.86)" d="${WAVE}" fill="none" stroke="${L.w}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>` + name2('yellow', 334, 62) + big('400', 975, 121) + socket('400', 1050, 66) + [27, 296, 672, 1102].map(x => screw(x, 14) + screw(x, 120)).join(''); },
+  170: L => dashes(6, L) + dashes(372, L) + dashes(1029, L) + dashes(1547, L) + `<path transform="translate(330 48) scale(1.550)" d="${WAVE}" fill="none" stroke="#3a0a05" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/><path transform="translate(330 48) scale(1.550)" d="${WAVE}" fill="none" stroke="#1d0402" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>` +
+    [[965, 44], [1112, 44], [965, 313], [1112, 313], [36, 404], [305, 404], [682, 404], [1112, 404], [36, 512], [305, 512], [682, 512], [1112, 512], [305, 1060], [844, 1062]].map(([x, y]) => screw(x, y)).join('') + `<path transform="translate(38 392) scale(.800)" d="${WAVE}" fill="none" stroke="${L.w}" stroke-width="5.500" stroke-linejoin="round" stroke-linecap="round"/>` + name2('red', 343, 442) + big('170', 995, 505) + socket('170', 1058, 454) + `<text class="num" x="1130" y="1096">16</text>`,
+  16: L => dashes(6, L) + dashes(492, L) + `<text class="num" x="1130" y="50" style="font-size:34px">16</text>` +
+    `<g class="pwr" data-u="16" role="button" tabindex="0" aria-label="16 power"><rect x="-34" y="124" width="40" height="86" rx="8" fill="#1b1a19"/><rect x="-26" y="134" width="20" height="66" rx="5" fill="#0a0909"/><rect class="lever" x="-28" y="168" width="24" height="30" rx="5" fill="#d8d4ca"/><circle class="pled" cx="-16" cy="225" r="7" fill="#6d1a12"/><rect class="ring" x="-40" y="118" width="50" height="98" rx="10"/><rect x="-46" y="110" width="58" height="130" fill="transparent"/></g><text class="i" transform="translate(24 167) rotate(-90)" dy="6">power</text>`,
+};
+let svg = '<defs>' + UNITS.map(u => `<linearGradient id="f${u}" x1="0" y1="0" x2="1" y2="1">${LOOK[u].face.map((c, n) => `<stop offset="${[0, .55, 1][n]}" stop-color="${c}"/>`).join('')}</linearGradient>`).join('') + KB.map(u => `<pattern id="h${u}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#333b46"/><rect width="2.600" height="6" fill="${KEYS[u].btn}"/></pattern>`).join('') + '</defs>';
+for (const u of UNITS) {
+  const L = LOOK[u], [ox, oy] = ORIGIN[u], [x0, w, h] = SIZE[u];
+  svg += `<g transform="translate(${ox} ${oy})" style="--i:${L.i};--w:${L.w}">` + [[34, .10], [22, .12], [11, .16]].map(([d, a]) => `<rect x="${x0 + 4}" y="${d}" width="${w + d * .5}" height="${h}" rx="${10 + d * .4}" fill="#000" fill-opacity="${a}"/>`).join('') +
+    `<rect x="${x0}" y="0" width="${w}" height="${h}" rx="9" fill="${L.edge}"/><rect x="${x0}" y="0" width="${w - 3}" height="${h - 4}" rx="8" fill="url(#f${u})"/><path d="M${x0 + 4} 8a6 6 0 0 1 6 -6H${x0 + w - 11}" stroke="${L.hi}" stroke-width="2.500" fill="none"/>` + CASE[u](L);
+  for (const m of MODS) if (m.u === u) {
+    svg += `<g transform="translate(${m.x} ${m.y})">`;
+    if (!m.free) svg += `<path d="M0 0H${m.w}${m.x > 10 ? `M0 0V${m.y === 1127 ? 507 : u === '170' ? 465 : H}` : ''}" stroke="${L.line}" stroke-opacity=".6" stroke-width="1.500"/><text class="ttl" x="10" y="31">${m.title}</text><text class="num" x="${m.w - 14}" y="31">${m.n}</text>` + [[27, -13], [m.w - 27, -13], ...(m.bare ? [] : [[27, 443], [m.w - 27, 443]])].map(([x, y]) => screw(x, y)).join('');
+    svg += m.p.map(q => draw[q.t](q, L, u)).join('') + '</g>';
+    for (const q of m.p) if (q.id) { q.full = `${u} ${m.name || m.title} ${q.name}`; q.ax = q.x + m.x + ox; q.ay = q.y + m.y + oy; }
+  }
+  svg += '</g>';
+}
+const panel = $('panel');
+panel.innerHTML = svg + '<g id="cables"></g>';
+const all = s => [...panel.querySelectorAll(s)];
+all('.jack').forEach(g => { JK[g.dataset.id].el = g; });
+all('.knob').forEach(g => { KN[g.dataset.id].el = g; g.setAttribute('aria-label', KN[g.dataset.id].full); });
+const BTN = {}; all('.btn').forEach(g => { const b = g.dataset.b; g.b = /^\d/.test(b) ? +b : b; BTN[g.dataset.u + g.b] = g; });
+
+/* ---------- state, undo, storage ---------- */
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('ym400.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('ym400.' + k, JSON.stringify(v)); } catch {} } };
+// k: knob positions; c: [output jack, input jack, colour]; kb: what is programmed into the two keyboards
+let st = { k: { ...KNOB_REST }, c: [], kb: { 16: newKeys(), 170: newKeys() } };
+let past = [], future = [], settled = JSON.stringify(st), saved = store.get('saved', []), sent = {}, epoch = 0;
+if (!Array.isArray(saved)) saved = [];
+const clean = d => {                                 // accept only knobs, jacks and patterns that can exist, whatever was stored
+  const k = { ...KNOB_REST }, c = [], used = new Set();
+  for (const id in k) { const v = d?.k?.[id]; if (typeof v === 'number' && v >= 0 && v <= 1) k[id] = v; }
+  for (const e of Array.isArray(d?.c) ? d.c : []) {
+    const [a, b, col] = Array.isArray(e) ? e : [];
+    if (JK[a]?.t !== 'o' || JK[b]?.t !== 'i' || used.has(a) || used.has(b) || c.length >= CABLES) continue;
+    used.add(a); used.add(b); c.push([a, b, Number.isInteger(col) && col >= 0 ? col % COLOURS.length : c.length % COLOURS.length]);
+  }
+  return { k, c, kb: { 16: cleanKeys(d?.kb?.[16]), 170: cleanKeys(d?.kb?.[170]) } };
+};
+// Put a patch on the desk: it takes over the units it uses and leaves the others alone.
+const onto = (base, p) => {
+  const u = p.u || ['400'], d = { k: { ...base.k }, c: base.c.filter(c => !u.includes(unitOf(c[0])) && !u.includes(unitOf(c[1]))), kb: { ...base.kb } };
+  for (const id in KNOB_REST) if (u.includes(unitOf(id))) d.k[id] = p.k?.[id] ?? KNOB_REST[id];
+  d.c.push(...(p.c || []));
+  for (const x of KB) if (u.includes(x)) d.kb[x] = p.kb?.[x] || newKeys();
+  return clean(d);
+};
+const keep = () => { store.set('now', st); window.claude?.hot?.snapshot(() => ({ st, view })); };
+const commit = () => {
+  const now = JSON.stringify(st);
+  if (now === settled) return;
+  past.push(settled); if (past.length > 100) past.shift();
+  future = []; settled = now; keep(); buttons();
+};
+const buttons = () => { $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('clear').disabled = !st.c.length; };
+const travel = (from, to) => {
+  if (!from.length) return;
+  const run = KB.map(u => st.kb[u].run);
+  to.push(settled); settled = from.pop(); st = JSON.parse(settled); KB.forEach((u, n) => { st.kb[u].run = run[n]; }); settled = JSON.stringify(st);
+  redraw({ swap: changedKeys() }); keep(); buttons();
+};
+const changedKeys = () => { const m = {}; for (const u of KB) { const j = JSON.stringify(st.kb[u]); if (j !== sent[u]) { m[u] = st.kb[u]; sent[u] = j; } } epoch++; return m; };
+const redraw = more => { Object.keys(KN).forEach(showKnob); layCables(); send({ knobs: st.k, cables: wires(), epoch, ...more }); };
+
+/* ---------- audio ---------- */
+let ctx = null, port = null, starting = false, offTimer = 0;
+const pw = { 16: false, 170: false, 400: false }, anyOn = () => UNITS.some(u => pw[u]);
+const wires = () => st.c.map(([a, b]) => [JACK_SIGNAL[a], b]);
+const send = m => port?.(m);
+async function connect() {
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  let node = null;
+  if (ctx.audioWorklet) {
+    const text = engineFactory + '\n' + registerSynth + '\nregisterSynth();';
+    const tries = [() => URL.createObjectURL(new Blob([text], { type: 'text/javascript' })), () => 'data:text/javascript,' + encodeURIComponent(text)];
+    if (location.protocol.startsWith('http')) tries.unshift(() => new URL('engine.js', document.baseURI).href);
+    for (const url of tries) {
+      try { await ctx.audioWorklet.addModule(url()); node = new AudioWorkletNode(ctx, 'modular-trio', { numberOfInputs: 0, outputChannelCount: [2] }); break; } catch (e) { node = null; }
+    }
+  }
+  if (node) { port = m => node.port.postMessage(m); node.port.onmessage = e => report(e.data); }
+  else {                                             // no audio thread here: run the same engine on the page
+    node = ctx.createScriptProcessor(1024, 0, 2);
+    const eng = new Engine(ctx.sampleRate); let n = 0;
+    node.onaudioprocess = e => { const b = e.outputBuffer; eng.process(b.getChannelData(0), b.getChannelData(1), b.length); if (++n % 2) report(eng.report()); };
+    port = m => eng.msg(m);
+  }
+  document.documentElement.dataset.audio = node instanceof (window.AudioWorkletNode || class {}) ? 'worklet' : 'page';
+  node.connect(ctx.destination); connect.node = node;
+  sent = {}; send({ knobs: st.k, cables: wires(), keys: changedKeys(), epoch, listen: $('listen').value, probe: probeSignal() });
+}
+async function power(want) {                         // want: { unit: true or false }
+  if (starting) return;
+  starting = true; clearTimeout(offTimer);
+  try {
+    if (Object.values(want).some(Boolean)) { if (!ctx) await connect(); await ctx.resume(); }
+    const boot = KB.flatMap(u => want[u] && !pw[u] ? [...down[u]] : []);
+    for (const u in want) { if (pw[u] && !want[u] && down[u]) letKeysGo(u); pw[u] = want[u]; }
+    send({ power: { ...pw }, boot });
+    const on = UNITS.filter(u => pw[u]);
+    if (!on.length && ctx) { offTimer = setTimeout(() => ctx.suspend(), 150); trace(null); }
+    const alone = on.join() === '16';
+    say(on.length ? `Power is on: ${on.join(', ')}.` : 'Power is off.', alone ? 'The 16 makes no sound itself. Patch it into the 170 or the 400.' : '');
+  } catch (e) { say('The sound could not start.', String(e.message || e)); }
+  starting = false; showPower();
+}
+function showPower() {
+  const on = anyOn();
+  $('power').textContent = on ? 'Power off' : 'Power on'; $('power').setAttribute('aria-pressed', on);
+  for (const g of all('.pwr')) { const x = pw[g.dataset.u]; g.setAttribute('aria-pressed', x); g.querySelector('.pled').setAttribute('fill', x ? '#ff3b22' : '#6d1a12'); g.querySelector('.lever')?.setAttribute('y', x ? 136 : 168); }
+  document.querySelectorAll('#views button').forEach(b => b.querySelector('i')?.classList.toggle('on', pw[b.dataset.v]));
+  if (!pw[400]) light('led', 0);
+  for (const u of KB) if (!pw[u]) { light('L' + u, 0); light('R' + u, 0); }
+  status();
+}
+
+/* ---------- read-out, lights and scope ---------- */
+const say = (a, b = '') => { const p = $('say'); p.textContent = ''; const s = document.createElement('b'); s.textContent = a; p.append(s); if (b) { const t = document.createElement('span'); t.textContent = ' ' + b; p.append(t); } };
+const lit = {}, light = (id, v) => { if (lit[id] !== v) { lit[id] = v; $(id).setAttribute('fill', id === 'led' ? ['#6d1a12', '', '#ff3b22'][v] : ['#4a1712', '#a32a1c', '#ff4a2e'][v]); } };
+const live = { 16: {}, 170: {} };
+function status() {
+  const t = KB.filter(u => pw[u]).map(u => { const r = live[u]; return `${u}: slot ${(r.slot ?? st.kb[u].slot) + 1}, track ${TRACK[r.trk ?? st.kb[u].trk]}, ${r.prog ? (r.run ? 'recording' : 'programming') : r.run ? 'running' : 'stopped'}`; }).join('  ·  ');
+  if ($('stat').textContent !== t) $('stat').textContent = t;
+}
+let probed = 'spk.out';
+const partner = id => { const c = st.c.find(c => c[0] === id || c[1] === id); return c && (c[0] === id ? c[1] : c[0]); };
+const probeSignal = () => JACK_SIGNAL[JK[probed].t === 'o' ? probed : partner(probed)] ?? null;
+const look = id => { probed = id; send({ probe: probeSignal() }); };
+const left = () => `${CABLES - st.c.length} of ${CABLES} cables left.`;
+const sayJack = id => { const p = partner(id); say(JK[id].full + '.', p ? `Cable to ${JK[p].full}.` : st.c.length < CABLES ? `Empty. ${left()}` : `Empty, and all ${CABLES} cables are in use.`); };
+const g2 = $('scope').getContext('2d');
+function trace(m) {
+  let top = 1;                                       // quiet signals, such as the speaker's out jack, are drawn up to six times larger
+  if (m) for (const l of m.fast ? [m.wave] : [m.hi, m.lo]) for (const v of l) top = Math.max(top, Math.abs(v));
+  const W = 380, Hh = 92, y = v => Hh * .5 - v * (Hh * .42 / Math.min(6, top * 1.3));
+  g2.fillStyle = '#17181a'; g2.fillRect(0, 0, W, Hh);
+  g2.strokeStyle = '#3a3c40'; g2.lineWidth = 1; g2.beginPath(); g2.moveTo(0, y(0)); g2.lineTo(W, y(0)); g2.stroke();
+  if (!m) return;
+  g2.strokeStyle = '#ffc83d'; g2.lineWidth = 2.4; g2.lineJoin = 'round'; g2.beginPath();
+  if (m.fast) m.wave.forEach((v, n) => g2.lineTo(n / (m.wave.length - 1) * W, y(v)));
+  else for (let n = 0; n < 200; n++) { const x = n / 199 * W; g2.lineTo(x, y(m.hi[n])); g2.lineTo(x, y(m.lo[n])); }
+  g2.stroke();
+}
+function report(m) {
+  if (!anyOn()) return;
+  light('led', pw[400] && m.led ? 2 : 0); trace(m); report.last = m;
+  for (const u in m.kb) if (pw[u]) {
+    const r = m.kb[u]; light('L' + u, r.lights[0]); light('R' + u, r.lights[1]); live[u] = r;
+    if (r.say) say(`${u} ${r.say[0]}`, r.say[1]);
+    if (r.st && r.epoch === epoch) { st.kb[u] = r.st; sent[u] = JSON.stringify(r.st); for (let n = 1; n < 17; n++) showKnob(PRE[u] + 'n' + n); soon(); }
+  }
+  status();
+}
+
+/* ---------- knobs. The sixteen pitch knobs of a keyboard show the selected track. ---------- */
+const polar = (r, a) => `${(r * Math.sin(a)).toFixed(1)} ${(-r * Math.cos(a)).toFixed(1)}`;
+const pitchKnob = id => { const m = /^([rk])\.n(\d+)$/.exec(id); return m && { u: m[1] === 'r' ? '170' : '16', n: m[2] - 1 }; };
+const pos = id => { const p = pitchKnob(id); return p ? st.kb[p.u].act.t[st.kb[p.u].trk].kn[p.n] / KNOB_SEMIS : st.k[id]; };
+const knobText = id => (KN[id].fmt || pct)(pos(id), id);
+function showKnob(id) {
+  const q = KN[id], v = pos(id), a = (v * 300 - 150) * Math.PI / 180, s = -150 * Math.PI / 180;
+  if (q.shown !== v) {
+    q.shown = v; q.el.querySelector('.rot').setAttribute('transform', `rotate(${(v * 300 - 150).toFixed(1)})`);
+    q.el.querySelector('.arc').setAttribute('d', v > .003 ? `M${polar(26, s)}A26 26 0 ${v > .6 ? 1 : 0} 1 ${polar(26, a)}` : '');
+  }
+  q.el.setAttribute('aria-valuenow', Math.round(v * 100)); q.el.setAttribute('aria-valuetext', knobText(id));
+}
+function turn(id, v) {
+  v = Math.max(0, Math.min(1, v)); const p = pitchKnob(id);
+  if (p) { const k = st.kb[p.u]; k.act.t[k.trk].kn[p.n] = v * KNOB_SEMIS; send({ pitch: [p.u, k.trk, p.n, v * KNOB_SEMIS] }); sent[p.u] = JSON.stringify(k); }
+  else { st.k[id] = v; send({ knobs: { [id]: v } }); }
+  showKnob(id); say(KN[id].full + ':', knobText(id));
+}
+const rest = id => { const p = pitchKnob(id); if (!p) return KNOB_REST[id]; const t = st.kb[p.u].act.t[st.kb[p.u].trk]; return engineFactory().scaleKnobs(t.sc, st.kb[p.u].set.minor)[p.n] / KNOB_SEMIS; };
+let grab = null, later = 0;
+const soon = () => { clearTimeout(later); later = setTimeout(commit, 500); };
+panel.addEventListener('dblclick', e => { const g = e.target.closest('.knob'); if (g) { turn(g.dataset.id, rest(g.dataset.id)); commit(); } });
+panel.addEventListener('wheel', e => {               // only a knob you have clicked: otherwise the page scrolls
+  const g = e.target.closest('.knob'); if (!g || document.activeElement !== g) return;
+  e.preventDefault(); turn(g.dataset.id, pos(g.dataset.id) - e.deltaY * (e.shiftKey ? .0001 : .0008)); soon();
+}, { passive: false });
+
+/* ---------- the keyboards' buttons ---------- */
+const down = { 16: new Set(), 170: new Set() }, latched = { 16: new Set(), 170: new Set() };
+let kbUnit = '16';
+const label = b => typeof b === 'number' ? `Key ${b + 1}` : b === 'save' ? 'save/recall' : b;
+function press(u, b) {
+  kbUnit = u; if (down[u].has(b)) return;
+  down[u].add(b); BTN[u + b].classList.add('dn');
+  if (pw[u]) send({ press: [u, b] }); else say(`The ${u} is switched off.`, anyOn() ? 'Use the power switch on its own panel.' : 'Power it on to play.');
+}
+function release(u, b) { if (!down[u].delete(b)) return; latched[u].delete(b); BTN[u + b].classList.remove('dn'); if (pw[u]) send({ release: [u, b] }); }
+function letKeysGo(u) { for (const b of [...down[u]]) release(u, b); }
+const fingers = new Map();                           // pointer id to the button it presses
+function btnDown(g, e) {
+  const u = g.dataset.u, b = g.b;
+  if (latched[u].has(b)) { release(u, b); say(`${label(b)} released.`); return; }
+  press(u, b); fingers.set(e.pointerId, { u, b, at: performance.now() });
+}
+function btnMove(e) {
+  const f = fingers.get(e.pointerId); if (!f || typeof f.b !== 'number') return;
+  const g = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.key');
+  if (g && g.dataset.u === f.u && g.b !== f.b) { release(f.u, f.b); f.b = g.b; press(f.u, f.b); }   // slide across the keys
+}
+function btnUp(e) {
+  const f = fingers.get(e.pointerId); if (!f) return false;
+  fingers.delete(e.pointerId); const t = performance.now() - f.at;
+  if (typeof f.b !== 'number' && t > 350 && t < 2500 && down[f.u].has(f.b)) { latched[f.u].add(f.b); if (pw[f.u]) say(`${label(f.b)} is held down.`, 'Press something with it, then click it again to let go.'); } else release(f.u, f.b);
+  return true;
+}
+const CODE = { Digit1: 'oct', Digit2: 'program', Digit3: 'clear', Digit4: 'trk', Digit5: 'run', Digit6: 'arp', Digit7: 'hold', Digit8: 'save', Minus: '-', Equal: '+', Space: 'run' };
+'ASDFGHJKQWERTYUI'.split('').forEach((c, n) => { CODE['Key' + c] = n; });
+const typed = new Map();                             // physical key to [unit, button], so that it lets go of what it pressed
+const playUnit = () => view === '170' || view === '16' ? view : kbUnit;
+
+/* ---------- cables ---------- */
+const NS = 'http://www.w3.org/2000/svg', layer = $('cables'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+let ropes = new Map(), raf = 0, held = null, hush = null;   // hush: the jack just used, whose hover text would hide the result
+const at = id => ({ x: JK[id].ax, y: JK[id].ay });
+// Where the middle of the cable hangs: down with length, and out to one side when the jacks are above each other.
+const sag = (a, b) => ({ x: (a.x + b.x) / 2 + (a.x <= b.x ? -1 : 1) * Math.abs(a.y - b.y) * .17, y: (a.y + b.y) / 2 + 60 + Math.min(420, Math.hypot(a.x - b.x, a.y - b.y) * .34) });
+function rope(key, col) {
+  const g = document.createElementNS(NS, 'g');
+  g.innerHTML = '<g><circle cx="4" cy="8" r="23" fill="#2409004d"/><circle r="22" fill="#191817"/><circle r="17.500" fill="#ef8d1d"/><circle r="11.500" fill="#191817"/></g>'.repeat(2) + `<path stroke="#24090038" stroke-width="13" transform="translate(9 15)"/><path stroke="#00000059" stroke-width="14"/><path stroke="${COLOURS[col]}" stroke-width="11"/><path stroke="#ffffff4d" stroke-width="2.600" transform="translate(-2 -2.500)"/>`;
+  layer.append(g);
+  const r = { g, paths: g.querySelectorAll(':scope > path'), plugs: g.querySelectorAll(':scope > g'), m: null, v: { x: 0, y: 0 } };
+  ropes.set(key, r); return r;
+}
+function shape(r, a, b) { r.a = a; r.b = b; const t = sag(a, b); if (calm.matches) r.m = t; else r.m ||= { x: t.x, y: t.y - 50 }; paint(r); }
+function paint(r) {
+  const { a, b, m } = r, d = `M${a.x} ${a.y}Q${m.x.toFixed(1)} ${m.y.toFixed(1)} ${b.x} ${b.y}`;
+  r.paths.forEach(p => p.setAttribute('d', d));
+  r.plugs[0].setAttribute('transform', `translate(${a.x} ${a.y})`); r.plugs[1].setAttribute('transform', `translate(${b.x} ${b.y})`);
+}
+function swing() {
+  raf = 0; let busy = !!held?.pos;
+  for (const r of ropes.values()) {
+    const t = sag(r.a, r.b); let e = 0;
+    for (const k of ['x', 'y']) { r.v[k] = (r.v[k] + (t[k] - r.m[k]) * .055) * .87; r.m[k] += r.v[k]; e += Math.abs(r.v[k]) + Math.abs(t[k] - r.m[k]); }
+    if (e > .6) { busy = true; paint(r); }
+  }
+  if (held?.pos && held.drag) edge();
+  if (busy) raf = requestAnimationFrame(swing);
+}
+const stir = () => { if (!calm.matches || held) raf ||= requestAnimationFrame(swing); };
+function layCables() {
+  const keys = new Set(st.c.map(c => c.join()));
+  for (const [k, r] of ropes) if (!keys.has(k)) { r.g.remove(); ropes.delete(k); }
+  for (const c of st.c) { const k = c.join(); shape(ropes.get(k) || rope(k, c[2]), at(c[0]), at(c[1])); }
+  for (const id in JK) { const p = partner(id); JK[id].el.setAttribute('aria-label', `${JK[id].full}, ${p ? 'cable to ' + JK[p].full : 'empty'}`); }
+  buttons(); stir();
+}
+const cablesChanged = () => { layCables(); send({ cables: wires(), probe: probeSignal() }); };
+
+/* A held cable has one end plugged in (from) and one end in the hand. */
+const fits = id => held && JK[id].t !== JK[held.from].t && !partner(id);
+const join = (a, b, col) => st.c.push(JK[a].t === 'o' ? [a, b, col] : [b, a, col]);
+function lift(from, col, was) {
+  held = { from, col, was, pos: at(was || from), drag: false };
+  held.rope = rope('held', col); shape(held.rope, at(from), held.pos);
+  panel.classList.add('pulling');
+  for (const id in JK) { JK[id].el.classList.toggle('can', fits(id)); JK[id].el.classList.toggle('no', id !== from && !fits(id)); }
+  stir();
+}
+function take(id) {                                  // start from a jack: a new cable, or pull out the plug that is there
+  const c = st.c.find(c => c[0] === id || c[1] === id);
+  if (c) { st.c = st.c.filter(x => x !== c); lift(c[0] === id ? c[1] : c[0], c[2], id); cablesChanged(); return true; }
+  if (st.c.length >= CABLES) { say(`All ${CABLES} cables are in use.`, 'Unplug one to free it.'); return false; }
+  const count = COLOURS.map((_, n) => st.c.filter(c => c[2] === n).length);
+  lift(id, count.indexOf(Math.min(...count))); return true;
+}
+function drop(id) {                                  // id: the jack under the plug, or nothing
+  if (!held) return;
+  const { from, col, was } = held; let msg = null;
+  if (id && id !== from && fits(id)) {
+    join(from, id, col); look(id);
+    msg = [JK[from].t === 'o' ? `${JK[from].full} to ${JK[id].full}.` : `${JK[id].full} to ${JK[from].full}.`, left()];
+  } else if (id && id !== from) {
+    if (was) join(from, was, col);
+    msg = partner(id) && id !== was ? ['That jack already has a cable.', 'Pull it out first, or use another copy of the same output.'] : [`Both of those are ${JK[from].t === 'o' ? 'outputs' : 'inputs'}.`, 'Connect an output to an input.'];
+  } else msg = was ? ['Unplugged.', left()] : ['Cable put away.'];
+  letGo(); cablesChanged(); commit(); say(...msg); hush = id;
+}
+function letGo() {
+  held.rope.g.remove(); ropes.delete('held'); held = null; panel.classList.remove('pulling');
+  for (const id in JK) JK[id].el.classList.remove('can', 'no', 'near');
+}
+function putBack() { if (!held) return; const { from, was, col } = held; if (was) join(from, was, col); letGo(); cablesChanged(); }
+const point = e => { const m = panel.getScreenCTM().inverse(); return { x: m.a * e.clientX + m.e, y: m.d * e.clientY + m.f }; };
+const nearest = p => { let best = null, d = 38; for (const id in JK) { const r = Math.hypot(JK[id].ax - p.x, JK[id].ay - p.y); if (r < d) { d = r; best = id; } } return best; };
+function carry(e) {
+  held.client = { clientX: e.clientX, clientY: e.clientY };
+  const p = point(e), n = nearest(p); held.pos = n && fits(n) ? at(n) : p; held.over = n;
+  for (const id in JK) JK[id].el.classList.toggle('near', id === n && fits(id));
+  shape(held.rope, at(held.from), held.pos); stir();
+}
+function edge() {                                    // scroll the panel when a cable is dragged to the edge of the view
+  const s = $('main'), b = s.getBoundingClientRect(), c = held.client; if (!c || s.classList.contains('fit')) return;
+  const f = (v, lo, hi) => v < lo + 44 ? -9 : v > hi - 44 ? 9 : 0, dy = f(c.clientY, b.top, b.bottom), dx = f(c.clientX, b.left, b.right);
+  if (dx || dy) { const was = [s.scrollLeft, s.scrollTop]; s.scrollBy(dx, dy); if (was[0] !== s.scrollLeft || was[1] !== s.scrollTop) carry(c); }
+}
+
+/* ---------- pointer and keyboard ---------- */
+panel.addEventListener('pointerdown', e => {
+  if (e.button) return;
+  const k = e.target.closest('.knob'), j = e.target.closest('.jack'), b = e.target.closest('.btn');
+  if (b) { e.preventDefault(); document.activeElement?.blur?.(); putBack(); btnDown(b, e); }
+  else if (k) {
+    putBack(); grab = { id: k.dataset.id, x: e.clientX, y: e.clientY, p: e.pointerId };
+    panel.setPointerCapture(e.pointerId); panel.classList.add('turning'); k.focus({ preventScroll: true }); say(KN[grab.id].full + ':', knobText(grab.id)); e.preventDefault();
+  } else if (j) {
+    e.preventDefault(); j.focus({ preventScroll: true });
+    if (held) { drop(j.dataset.id); return; }        // second click of click-to-click patching
+    look(j.dataset.id);
+    if (take(j.dataset.id)) { held.drag = true; held.start = { x: e.clientX, y: e.clientY }; panel.setPointerCapture(e.pointerId); }
+  } else if (held) drop(null);
+});
+panel.addEventListener('pointermove', e => {
+  if (fingers.has(e.pointerId)) return btnMove(e);
+  if (grab?.p === e.pointerId) {
+    const d = (grab.y - e.clientY + (e.clientX - grab.x) * .5) / (e.shiftKey ? 2200 : 220);
+    grab.x = e.clientX; grab.y = e.clientY; if (d) turn(grab.id, pos(grab.id) + d);
+  } else if (held) { if (held.start && Math.hypot(e.clientX - held.start.x, e.clientY - held.start.y) > 6) held.moved = true; if (held.moved || !held.drag) carry(e); }
+});
+addEventListener('pointerup', e => {
+  if (btnUp(e)) return;
+  if (grab?.p === e.pointerId) { grab = null; panel.classList.remove('turning'); commit(); }
+  else if (held?.drag) {
+    if (held.moved) drop(held.over);
+    else if (held.was) { const id = held.was; putBack(); say(JK[id].full + ':', `cable to ${JK[partner(id)].full}. Drag the plug away to unplug it.`); }
+    else { held.drag = false; say(JK[held.from].full + '.', `Now click ${JK[held.from].t === 'o' ? 'an input' : 'an output'} to plug in the other end, or press Esc.`); }
+  }
+});
+addEventListener('pointercancel', e => { btnUp(e); if (grab) { grab = null; panel.classList.remove('turning'); commit(); } putBack(); });
+panel.addEventListener('pointerover', e => {
+  if (grab || held || fingers.size || e.pointerType === 'touch') return;
+  const j = e.target.closest('.jack'), k = e.target.closest('.knob');
+  if (j && j.dataset.id === hush) return;
+  if (j || k) hush = null;
+  if (j) { look(j.dataset.id); sayJack(j.dataset.id); } else if (k) say(KN[k.dataset.id].full + ':', knobText(k.dataset.id));
+});
+panel.addEventListener('focusin', e => {
+  if (!e.target.matches(':focus-visible') || grab) return;
+  const j = e.target.closest('.jack'), k = e.target.closest('.knob');
+  if (j) { look(j.dataset.id); if (held) { held.pos = fits(j.dataset.id) ? at(j.dataset.id) : held.pos; shape(held.rope, at(held.from), held.pos); stir(); } sayJack(j.dataset.id); }
+  else if (k) say(KN[k.dataset.id].full + ':', knobText(k.dataset.id));
+});
+panel.addEventListener('keydown', e => {
+  const k = e.target.closest('.knob')?.dataset.id, j = e.target.closest('.jack')?.dataset.id, p = e.target.closest('.pwr')?.dataset.u, go = e.key === 'Enter' || e.key === ' ' && e.target.matches(':focus-visible');
+  if (p && go) { e.preventDefault(); e.stopPropagation(); power({ [p]: !pw[p] }); }
+  if (k) {
+    const s = e.shiftKey ? .002 : .02, d = { ArrowUp: s, ArrowRight: s, ArrowDown: -s, ArrowLeft: -s, PageUp: .1, PageDown: -.1 }[e.key];
+    if (d) turn(k, pos(k) + d); else if (e.key === 'Home') turn(k, 0); else if (e.key === 'End') turn(k, 1); else return;
+    e.preventDefault(); soon();
+  } else if (j) {
+    if (go) { e.preventDefault(); e.stopPropagation(); if (held) drop(j); else if (partner(j)) sayJack(j); else if (take(j)) say(JK[j].full + '.', `Move to ${JK[j].t === 'o' ? 'an input' : 'an output'} and press Enter.`); }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !held && partner(j)) { e.preventDefault(); st.c = st.c.filter(c => c[0] !== j && c[1] !== j); cablesChanged(); commit(); say('Unplugged.', left()); }
+  }
+});
+panel.addEventListener('click', e => { const p = e.target.closest('.pwr')?.dataset.u; if (p) power({ [p]: !pw[p] }); });
+const undo = () => { clearTimeout(later); commit(); travel(past, future); }, redo = () => travel(future, past);
+addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]') || /^(INPUT|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'Escape') { if (held) { putBack(); say('Cable put back.'); } for (const u of KB) for (const b of [...latched[u]]) release(u, b); }
+  if (e.metaKey || e.ctrlKey) { if (e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } return; }
+  const b = CODE[e.code]; if (b === undefined || e.altKey) return;
+  if (e.code === 'Space' && e.target.tagName === 'BUTTON') return;
+  e.preventDefault(); if (e.repeat || typed.has(e.code)) return;
+  const u = playUnit(); typed.set(e.code, [u, b]);
+  if (latched[u].has(b)) release(u, b); else press(u, b);
+});
+addEventListener('keyup', e => { const t = typed.get(e.code); if (t) { typed.delete(e.code); release(...t); } });
+addEventListener('blur', () => { typed.clear(); for (const u of KB) letKeysGo(u); fingers.clear(); });
+
+/* ---------- views: the camera moves over one desk ---------- */
+const VIEW = { all: [-52, -40, 2578, 2230] };
+for (const u of UNITS) { const [ox, oy] = ORIGIN[u], [x0, w, h] = SIZE[u]; VIEW[u] = [ox + x0 - (u === '16' ? 60 : 24), oy - 24, w + (u === '400' ? 48 : u === '16' ? 136 : 100), h + 62]; }
+const small = innerWidth < 600;                      // on a phone, start with one unit at a size fingers can use
+let view = 'all', cam = VIEW.all.slice(), move = 0;
+const size = () => { const m = $('main'), w = VIEW[view][2]; panel.style.width = m.classList.contains('fit') ? '' : w * Math.max(.54, Math.min(.8125, (m.clientWidth - 32) / w)) + 'px'; };
+function show(v, quick) {
+  view = VIEW[v] ? v : 'all'; store.set('view', view); if (KB.includes(view)) kbUnit = view;
+  document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === view));
+  size(); showPower(); cancelAnimationFrame(move);
+  const to = VIEW[view], from = cam.slice(), t0 = performance.now(), set = () => panel.setAttribute('viewBox', cam.map(n => n.toFixed(1)).join(' '));
+  if (quick || calm.matches || document.hidden) { cam = to.slice(); return set(); }
+  const step = t => { const q = Math.min(1, Math.max(0, t - t0) / 320), s = q * q * (3 - 2 * q); cam = from.map((a, n) => a + (to[n] - a) * s); set(); if (q < 1) move = requestAnimationFrame(step); };
+  step(t0); move = requestAnimationFrame(step);
+}
+const setFit = v => { $('main').classList.toggle('fit', v); $('fit').textContent = v ? 'Full size' : 'Fit to window'; $('fit').setAttribute('aria-pressed', !v); store.set('fit2', v); size(); };
+new ResizeObserver(size).observe($('main'));
+
+/* ---------- toolbar ---------- */
+function menu(sel = '') {
+  const s = $('patches'); s.textContent = '';
+  const opt = (p, v, t) => { const q = document.createElement('option'); q.value = v; q.textContent = t; p.append(q); return q; };
+  const first = opt(s, '', 'Load a patch'); first.disabled = true;
+  const groups = {}, grp = n => { if (!groups[n]) { groups[n] = document.createElement('optgroup'); groups[n].label = n; s.append(groups[n]); } return groups[n]; };
+  saved.forEach((p, n) => opt(grp('Saved by you'), 'u' + n, String(p.name)));
+  PATCHES.forEach((p, n) => opt(grp(p.group), 'p' + n, p.name));
+  opt(grp('Start from nothing'), 'empty', 'Clear the desk');
+  s.value = sel; $('forget').hidden = s.value[0] !== 'u';
+}
+function load(p) {
+  putBack(); clearTimeout(later); st = onto(st, p); const u = p.u || ['400'];
+  for (const x of KB) if (u.includes(x)) sent[x] = '';
+  const was = anyOn();
+  redraw({ keys: changedKeys(), restart: 1, epoch }); send({ probe: probeSignal() }); commit();
+  if (u.length === 1) show(u[0]); else show('all');
+  if (was) power(Object.fromEntries(UNITS.map(x => [x, u.includes(x)])));   // only the units this patch uses stay on
+}
+$('patches').onchange = e => {
+  const v = e.target.value, n = +v.slice(1); e.target.blur();
+  if (v === 'empty') { load({ u: UNITS }); say('The desk is clear.', 'Start with an oscillator output into a speaker.'); }
+  else { const p = v[0] === 'u' ? saved[n] : PATCHES[n]; load(p); setTimeout(() => say(p.name + '.', p.note || ''), 60); }
+  $('forget').hidden = v[0] !== 'u';
+};
+$('views').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); };
+$('power').onclick = () => {                         // on: the unit in view and all units cabled to it; off: everything
+  if (anyOn()) return power({ 16: false, 170: false, 400: false });
+  const want = new Set(view === 'all' ? UNITS : [view]);
+  for (let n = 0; n < 2; n++) for (const [a, b] of st.c) { const x = unitOf(a), y = unitOf(b); if (want.has(x)) want.add(y); if (want.has(y)) want.add(x); }
+  power(Object.fromEntries([...want].map(u => [u, true])));
+};
+$('undo').onclick = undo; $('redo').onclick = redo;
+$('clear').onclick = () => { putBack(); st.c = []; cablesChanged(); commit(); say('All cables unplugged.', 'Undo brings them back.'); };
+$('listen').onchange = e => { send({ listen: e.target.value }); store.set('listen', e.target.value); e.target.blur(); };
+$('fit').onclick = () => setFit(!$('main').classList.contains('fit'));
+$('how').onclick = () => $('help').showModal();
+document.querySelector('header').addEventListener('click', e => { if (e.detail) document.activeElement?.blur?.(); });
+$('save').onclick = () => { putBack(); $('pname').value = 'Desk ' + (saved.length + 1); $('dlg').returnValue = 'no'; $('dlg').showModal(); $('pname').select(); };
+$('pname').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('dosave').click(); } };
+$('dlg').onclose = () => {
+  if ($('dlg').returnValue !== 'yes') return;
+  const name = $('pname').value.trim() || 'Untitled', n = saved.findIndex(p => p.name === name), p = { name, u: UNITS, ...JSON.parse(JSON.stringify(st)) };
+  if (n >= 0) saved[n] = p; else saved.push(p);
+  store.set('saved', saved); menu('u' + (n >= 0 ? n : saved.length - 1));
+  const ok = store.get('saved', []).length;
+  say(ok ? `Saved “${name}”.` : 'Patches cannot be stored here.', ok ? 'All three units, with cables and patterns.' : 'This one lasts until you close the page.');
+};
+$('forget').onclick = () => { const n = +$('patches').value.slice(1), p = saved[n]; if (!p) return; saved.splice(n, 1); store.set('saved', saved); menu(); say(`Deleted “${p.name}”.`, 'The desk still has it, so you can save it again.'); };
+
+/* ---------- start ---------- */
+function start(d) {
+  const kept = d?.st || store.get('now', null);
+  // A desk saved before the 16 and the 170 existed has no kb: keep its 400 as it was and give the 170 its first patch.
+  st = !kept ? onto(st, PATCHES[0]) : kept.kb ? clean(kept) : onto(onto(st, PATCHES.find(p => p.u.join() === '170')), { u: ['400'], k: kept.k, c: kept.c });
+  settled = JSON.stringify(st); menu(kept ? '' : 'p0');
+  $('listen').value = store.get('listen', 'line') === 'box' ? 'box' : 'line';
+  setFit(store.get('fit2', !small) !== false); show(String(d?.view || store.get('view', small ? '400' : 'all')), true);
+  Object.keys(KN).forEach(showKnob); layCables(); trace(null); buttons(); keep();
+  say(kept ? 'Your desk is as you left it.' : 'The whole desk is patched together.', 'Press Power on to hear it.');
+}
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
+window.modular = { undo, redo, show, flush() { clearTimeout(later); commit(); keep(); }, fit: () => $('fit').click(), power: () => $('power').click(), help: () => $('how').click(), save: () => $('save').click() };   // for the Mac app's menus
+
+if (location.hostname.endsWith('.github.io')) document.querySelectorAll('.site').forEach(a => { a.hidden = false; });
+
+/* ---------- the installed app's icon, and the install button ---------- */
+(async () => {
+  const desktop = await window.claude?.use?.('desktop');
+  if (!desktop) return;
+  if (desktop.app?.dock) {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    g.beginPath(); g.roundRect(12, 12, 232, 232, 52); g.clip();
+    [['#5f1d29', 12], ['#cd3527', 90], ['#f4b833', 168]].forEach(([f, x]) => { g.fillStyle = f; g.fillRect(x, 12, 78, 232); });
+    const hole = (x, y) => { g.fillStyle = '#1f1e1c'; g.beginPath(); g.arc(x, y, 30, 0, 7); g.fill(); g.fillStyle = '#ef8d1d'; g.beginPath(); g.arc(x, y, 21, 0, 7); g.fill(); };
+    hole(54, 84); hole(204, 84); g.strokeStyle = '#fff9ea'; g.lineWidth = 17; g.lineCap = 'round'; g.beginPath(); g.moveTo(54, 84); g.bezierCurveTo(60, 240, 196, 240, 204, 84); g.stroke();
+    desktop.app.dock.setIcon(c.toDataURL('image/png')).catch(() => {});
+    return;
+  }
+  const b = $('install'), offer = s => { const open = s === 'installed' && desktop.install.open; b.hidden = !(open || s === 'available'); b.textContent = open ? 'Open app' : 'Install as app'; b.onclick = () => desktop.install[open ? 'open' : 'request']().then(r => { if (r !== 'opened' && r !== 'cancelled') offer(r); }).catch(() => {}); };
+  if (desktop.install) offer(await desktop.install.state());
+})().catch(() => {});
+}
+</script>
+</body>
+</html>
