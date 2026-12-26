@@ -5,7 +5,7 @@ Patch them with cables, turn the knobs, program patterns and play the keys.
 
 **[Play it in your browser](https://mvdokh.github.io/modular-trio/)** or **[download the Mac app](https://github.com/mvdokh/modular-trio/releases/latest)**.
 
-![The three synths patched together, with the scope at the top right](screenshot.png)
+![The three synths patched together, with the scope at the top right](https://mvdokh.github.io/modular-trio/images/desk.jpg)
 
 This is an unofficial recreation made for fun. It is not made by, or connected with, Teenage Engineering.
 
@@ -28,7 +28,7 @@ Any output can go to any input, on any unit, including feedback loops. The engin
 
 ## The scope
 
-![Three views of the scope: the output of a drone, the mixer of a string patch, and an envelope](scope.png)
+![Three views of the scope: the output of a drone, the mixer of a string patch, and an envelope](https://mvdokh.github.io/modular-trio/images/scope.png)
 
 The scope shows the sound coming out, sample for sample. Point at a jack to see that signal instead, or Shift-click it to keep the scope there while you turn knobs.
 
