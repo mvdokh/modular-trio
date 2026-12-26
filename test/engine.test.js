@@ -72,5 +72,13 @@ const notes=(e,s,cv='cv1',g='gt1')=>{const r=[];let was=0;for(let i=0;i<s*fs*2;i
 {const e=mk({'k.tempo':(120-30)/270},[['k.po','seq.clkin']],['16','400'],{16:S1([0])});let c=0,l=0;for(let i=0;i<fs*4;i++){e.tick();if(e.unit[400].seq.idx!==l){c++;l=e.unit[400].seq.idx;}}ok(c===8,'po sync clocks the 400 in eighth notes: '+c+' in 2 s');}
 {const e=kb();const e3=new Engine(fs);e3.msg({knobs:K,keys:{16:S1([0])},power:{16:true},boot:[3]});ok(e3.unit[16].keys.st.set.quant===1,'holding key 4 at power on snaps the cv knobs');}
 {const {cleanKeys}=F();const j=JSON.stringify(cleanKeys({act:{t:[{s:'x',L:1e9,kn:['a',99]},null]},slots:[5,{}],slot:'z'}));ok(j.length>100,'bad saved data is cleaned, '+j.length+' bytes');}
+// ---- the old tunes play the right notes (semitones above middle C)
+const tune=(name,want,cv='cv1',g='gt1')=>{const p=P.find(x=>x.name===name),e=mk({...p.k,'k.tempo':1,'r.tempo':1},p.c,p.u,p.kb),u=p.u.includes('16')?'k.':'r.',at=n=>e.o[OUT.indexOf(u+n)],r=[];let was=0;for(let i=0;r.length<want.length&&i<fs*2*8;i++){e.tick();const x=at(g)>2;if(x&&!was)r.push(Math.round((at(cv)-2)*12));was=x;}eq(r,want,name);};
+tune('Ode to Joy',[4,4,5,7,7,5,4,2,0,0,2,4,4,2,2,4,4,5,7,7,5,4,2,0,0,2,4,2,0,0]);
+tune('Frère Jacques, as a round',[0,2,4,0,0,2,4,0,4,5,7,4,5,7,7,9,7,5,4,0,7,9,7,5,4,0,0,-5,0,0,-5,0]);
+tune('Frère Jacques, as a round',[0,-5,0,0,-5,0,0,2,4,0],'cv2','gt2');
+tune('Für Elise',[16,15,16,15,16,11,14,12,9,0,4,9,11,4,8,11,12,4,16,15,16,15,16,11,14,12,9,0,4,9,11,4,12,11,9]);
+tune('Prelude in C',[0,4,7,12,16,7,12,16,0,4,7,12,16,7,12,16,0,2,9,14,17,9,14,17,0,2,9,14,17,9,14,17,-1,2,7,14,17,7,14,17]);
+{const names=P.map(p=>p.group+'/'+p.name);ok(new Set(names).size===names.length,'every preset has its own name: '+P.length);ok(P.every(p=>p.c.every(([a,b])=>[a,b].every(j=>p.u.includes(j.startsWith('r.')?'170':j.startsWith('k.')?'16':'400')))),'presets only use cables on their own units');ok(P.every(p=>p.c.length<=23),'no preset needs more than 23 cables');}
 console.log(bad?bad+' FAILED':'ALL PASS');
 process.exitCode=bad?1:0;

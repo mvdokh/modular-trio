@@ -533,10 +533,9 @@ function engineFactory() {
       this.dec = [0, 1].map(() => [new Biquad('lp', fc, 0.541, this.sr), new Biquad('lp', fc, 1.307, this.sr)]);
       this.box = [new Biquad('hp', 210, 0.9, fs), new Biquad('pk', 1700, 1.1, fs, 5), new Biquad('lp', 6800, 0.8, fs)];
       this.listen = 'line'; this.amp = 0; this.kAmp = 1 - Math.exp(-1 / (0.012 * fs));
-      this.probe = -1; this.ring = new Float32Array(2048); this.rp = 0;
-      this.bLen = Math.round(fs * 3 / 200); this.bN = 0; this.bMin = 1e9; this.bMax = -1e9;
-      this.slowMin = new Float32Array(200); this.slowMax = new Float32Array(200); this.sp = 0;
-      this.mean = 0; this.kMean = 1 - Math.exp(-2 * Math.PI * 4 / fs); this.above = false; this.cross = 0; this.crossN = 0; this.rate = 0;
+      // scope: every sample of the probed signal, and a coarse memory of all signals so that a newly probed one starts with a full picture
+      this.probe = -1; this.cap = new Float32Array(4096); this.cn = 0; this.past = null;
+      this.W = OUT.length + 1; this.len = 18000; this.mem = new Float32Array(this.W * this.len); this.mp = 0; this.mn = 0; this.every = fs * 3 / this.len; this.due = this.every; this.late = 0; this.heard = 0;
     }
     kb(u) { return this.unit[u].keys; }
     msg(m) {
@@ -561,8 +560,9 @@ function engineFactory() {
       if (m.pitch) { const [u, t, k, v] = m.pitch; this.kb(u).st.act.t[t].kn[k] = v; }
       if (m.listen) this.listen = m.listen;
       if (m.probe !== undefined) {
-        const i = OUT.indexOf(m.probe);
-        if (i !== this.probe) { this.probe = i; this.slowMin.fill(0); this.slowMax.fill(0); this.bMin = 1e9; this.bMax = -1e9; this.bN = 0; }
+        this.probe = m.probe === 'output' ? OUT.length : OUT.indexOf(m.probe); this.cn = 0;
+        this.past = this.probe < 0 ? null : new Float32Array(this.len);
+        if (this.past) for (let i = 0; i < this.len; i++) this.past[i] = this.mem[((this.mp + i) % this.len) * this.W + this.probe];
       }
     }
     // True once each time the signal at input i rises past the 2 V threshold.
@@ -586,39 +586,23 @@ function engineFactory() {
         if (this.listen === 'box') l = r = 0.9 * w.run(q.run(h.run((l + r) / 2)));
         this.amp += (to - this.amp) * this.kAmp;
         L[i] = 0.8 * Math.tanh(l) * this.amp; R[i] = 0.8 * Math.tanh(r) * this.amp;
-        // scope
-        const x = this.probe < 0 ? 0 : this.o[this.probe];
-        this.ring[this.rp] = x; this.rp = (this.rp + 1) & 2047;
-        this.mean += (x - this.mean) * this.kMean;
-        const up = this.above ? x > this.mean - 0.05 : x > this.mean + 0.05;
-        if (up && !this.above) this.cross++;
-        this.above = up;
-        if (++this.crossN >= this.fs / 4) { this.rate = this.cross * 4; this.cross = this.crossN = 0; }
-        if (x < this.bMin) this.bMin = x;
-        if (x > this.bMax) this.bMax = x;
-        if (++this.bN >= this.bLen) {
-          this.slowMin[this.sp] = this.bMin; this.slowMax[this.sp] = this.bMax; this.sp = (this.sp + 1) % 200;
-          this.bN = 0; this.bMin = 1e9; this.bMax = -1e9;
+        this.heard = (L[i] + R[i]) / 2;
+        if (this.probe >= 0 && this.cn < 4096) this.cap[this.cn++] = this.probe < OUT.length ? this.o[this.probe] : this.heard;
+        if (++this.mn >= this.due) {               // a little early or late each time, so that no pitch can fall in step with it
+          this.mn -= this.due; const late = Math.random() * this.every * 0.9; this.due = this.every + late - this.late; this.late = late;
+          const at = this.mp * this.W; this.mem.set(this.o, at); this.mem[at + this.W - 1] = this.heard; this.mp = (this.mp + 1) % this.len;
         }
       }
     }
-    // What the panels need to draw: lights, the keyboards' state when it changed, and a trace of the probed signal.
+    // What the panels need to draw: lights, the keyboards' state when it changed, and the samples of the probed signal since the last report.
     report() {
-      const fast = this.rate > 40, q = this.unit[400].seq, m = { led: this.on[400] && q.idx === 0 && q.hi ? 1 : 0, fast, kb: {} };
+      const q = this.unit[400].seq, m = { led: this.on[400] && q.idx === 0 && q.hi ? 1 : 0, kb: {} };
       for (const u of ['16', '170']) if (this.on[u]) {
         const k = this.kb(u), r = m.kb[u] = { lights: k.lights(), run: k.st.run, prog: k.prog, trk: k.st.trk, slot: k.st.slot, epoch: k.epoch };
         if (k.dirty) { r.st = copy(k.st); k.dirty = false; }
         if (k.said) { r.say = k.said; k.said = null; }
       }
-      if (fast) {
-        const W = 480, at = i => this.ring[(this.rp + i) & 2047];
-        let j = 0;
-        for (let i = 1; i < 2048 - W; i++) if (at(i - 1) <= this.mean && at(i) > this.mean) { j = i; break; }
-        m.wave = Float32Array.from({ length: W }, (_, i) => at(i + j));
-      } else {
-        m.lo = Float32Array.from({ length: 200 }, (_, i) => this.slowMin[(this.sp + i) % 200]);
-        m.hi = Float32Array.from({ length: 200 }, (_, i) => this.slowMax[(this.sp + i) % 200]);
-      }
+      if (this.probe >= 0) { m.scope = { of: this.probe < OUT.length ? OUT[this.probe] : 'output', data: this.cap.slice(0, this.cn), past: this.past }; this.cn = 0; this.past = null; }
       return m;
     }
   }
@@ -636,7 +620,7 @@ function registerSynth() {
     }
     process(_, [out]) {
       this.e.process(out[0], out[1] || out[0], out[0].length);
-      if (++this.b % 12 === 0) this.port.postMessage(this.e.report());
+      if (++this.b % 8 === 0) this.port.postMessage(this.e.report());
       return true;
     }
   });

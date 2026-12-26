@@ -5,7 +5,7 @@ Patch them with cables, turn the knobs, program patterns and play the keys.
 
 **[Play it in your browser](https://mvdokh.github.io/modular-trio/)** or **[download the Mac app](https://github.com/mvdokh/modular-trio/releases/latest)**.
 
-![The three synths patched together](screenshot.png)
+![The three synths patched together, with the scope at the top right](screenshot.png)
 
 This is an unofficial recreation made for fun. It is not made by, or connected with, Teenage Engineering.
 
@@ -25,6 +25,28 @@ Any output can go to any input, on any unit, including feedback loops. The engin
 - **Knobs:** drag up or down. Hold Shift for fine control, double-click to reset.
 - **Keys:** `A` to `K` are keys 1 to 8 and `Q` to `I` are keys 9 to 16. Space is run.
 - **Everything else:** press **How to play** in the toolbar for the full list of button combinations.
+
+## The scope
+
+![Three views of the scope: the output of a drone, the mixer of a string patch, and an envelope](scope.png)
+
+The scope shows the sound coming out, sample for sample. Point at a jack to see that signal instead, or Shift-click it to keep the scope there while you turn knobs.
+
+- **Fast signals** are held still, a few cycles at a time, with their pitch and voltage. The strip below shows the last 3 seconds.
+- **Slow signals**, such as an lfo, an envelope or a gate, roll past over 3 seconds.
+
+## Patches
+
+There are 37 to start from, in the **Load a patch** menu:
+
+- **From the manuals:** simple mono synth, fm filter, talking filter, lfo on pitch
+- **All three together:** whole desk, techno, slow drift, duet
+- **Basses and leads:** acid line, acid with glide, wide bass, metal bass, video game, swinging pulse
+- **Chords and pads:** slow strings, minor chord stabs, three oscillator drone
+- **Drums and effects:** kick and hat, broken beat, siren, laser, waves on a beach, robot thinking, feedback growl
+- **Old tunes:** Ode to Joy, Frère Jacques as a round, Bach's Prelude in C, Für Elise
+
+Each one says what it does and which knob to try. **Save patch** keeps your own.
 
 ## Mac app
 
@@ -50,9 +72,9 @@ Midi out and the physical po sync voltage levels to other gear are not included.
 
 ## Files
 
-- `docs/` is the whole website: `engine.js` is the sound, `patches.js` the starting patches, `index.html` the panels. No build step.
+- `docs/` is the whole website: `engine.js` is the sound, `scope.js` the scope, `patches.js` the starting patches, `index.html` the panels. No build step.
 - `mac/` is the Mac app's window and menus, its icon, and the build script.
-- `test/` measures the engine: `node test/engine.test.js`
+- `test/` measures the sound and the scope: `node test/engine.test.js` and `node test/scope.test.js`
 
 ## Sources
 

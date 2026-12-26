@@ -28,7 +28,7 @@ cat > "$new/Contents/Info.plist" <<P
 <key>CFBundleName</key><string>Modular trio</string><key>CFBundleDisplayName</key><string>Modular trio</string>
 <key>CFBundleExecutable</key><string>Modular trio</string><key>CFBundleIdentifier</key><string>local.modular-trio</string>
 <key>CFBundleIconFile</key><string>icon</string><key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0</string><key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.1</string><key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>14.5</string><key>LSApplicationCategoryType</key><string>public.app-category.music</string>
 <key>NSHighResolutionCapable</key><true/><key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>
